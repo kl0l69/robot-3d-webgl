@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>ARES-01 &middot; Articulated Robot | Computer Graphics Project</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- The WebGL canvas fills the window; every panel floats on top of it -->
+  <canvas id="scene"></canvas>
+
+  <div id="boot">
+    <div class="boot-inner">
+      <div class="boot-spinner"></div>
+      <p>Building ARES-01&hellip;</p>
+    </div>
+  </div>
+
+  <header class="panel" id="titlePanel">
+    <h1>ARES-01</h1>
+    <p class="subtitle">Articulated robot &middot; Computer Graphics project</p>
+  </header>
+
+  <section class="panel" id="helpPanel">
+    <h2>Controls</h2>
+    <ul>
+      <li><kbd>W</kbd><kbd>S</kbd> <span>walk forward / back</span></li>
+      <li><kbd>A</kbd><kbd>D</kbd> <span>turn left / right</span></li>
+      <li><kbd>Q</kbd><kbd>E</kbd> <span>step sideways</span></li>
+      <li><kbd>Shift</kbd> <span>run</span></li>
+      <li><kbd>Space</kbd> <span>jump</span></li>
+      <li><kbd>F</kbd> <span>wave</span></li>
+      <li><kbd>R</kbd> <span>reset position</span></li>
+      <li><kbd>H</kbd> <span>hide this panel</span></li>
+      <li><kbd>drag</kbd> <span>orbit camera</span></li>
+      <li><kbd>wheel</kbd> <span>zoom</span></li>
+    </ul>
+    <p class="hint">Hover any part of the robot to see its name.</p>
+  </section>
+
+  <section class="panel" id="statsPanel">
+    <div class="stat"><span class="label">FPS</span><span id="fps">--</span></div>
+    <div class="stat"><span class="label">Speed</span><span id="speed">0.00 m/s</span></div>
+    <div class="stat"><span class="label">Heading</span><span id="heading">0&deg;</span></div>
+    <div class="stat"><span class="label">Parts</span><span id="parts">--</span></div>
+  </section>
+
+  <!-- On screen pad, mainly for phones and for demo recording -->
+  <nav id="pad" aria-label="Movement pad">
+    <button class="pad-btn" data-key="forward" aria-label="forward">&#9650;</button>
+    <button class="pad-btn" data-key="left" aria-label="turn left">&#9664;</button>
+    <button class="pad-btn" data-key="wave" aria-label="wave">&#9995;</button>
+    <button class="pad-btn" data-key="right" aria-label="turn right">&#9654;</button>
+    <button class="pad-btn" data-key="back" aria-label="back">&#9660;</button>
+  </nav>
+
+  <div id="tooltip" role="status"></div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="js/robot.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/camera-rig.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
