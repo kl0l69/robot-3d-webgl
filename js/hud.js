@@ -100,7 +100,7 @@
     function tickStats(dt, info) {
       frames++;
       acc += dt;
-      if (acc >= 0.5) {
+      if (acc >= 0.3) {
         fps = Math.round(frames / acc);
         frames = 0;
         acc = 0;
