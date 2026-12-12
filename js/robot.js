@@ -124,10 +124,10 @@
       }),
       // Orange trim and shoulder pads.
       trim: new THREE.MeshStandardMaterial({
-        color: 0xf2731d,
-        roughness: 0.44,
-        metalness: 0.12,
-        envMapIntensity: 0.7,
+        color: 0xe4550d,
+        roughness: 0.52,
+        metalness: 0.06,
+        envMapIntensity: 0.42,
       }),
       // Dark machined joints, hinges and pistons.
       joint: new THREE.MeshStandardMaterial({
@@ -361,7 +361,7 @@
     const head = group(neck, 'head', [0, 0.1, 0]);
     // Skull, brow and jaw are separate volumes so the face has depth.
     mesh(roundedBox(0.4, 0.3, 0.36, 0.09), mats.shell, 'Head', head, [0, 0.1, 0]);
-    mesh(roundedBox(0.42, 0.07, 0.3, 0.03), mats.shell, 'Brow', head, [0, 0.24, 0.03], null, true);
+    mesh(roundedBox(0.38, 0.05, 0.26, 0.02), mats.joint, 'Brow', head, [0, 0.235, 0.05], null, true);
     mesh(roundedBox(0.34, 0.08, 0.3, 0.03), mats.joint, 'Jaw', head, [0, -0.02, 0.03]);
     mesh(roundedBox(0.2, 0.02, 0.16, 0.008), mats.rubber, 'Chin vent', head, [0, -0.055, 0.15], null, true);
 

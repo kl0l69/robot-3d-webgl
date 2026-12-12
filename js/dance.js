@@ -199,8 +199,8 @@
 
     // Each step alternates between two fixed poses, so the motion
     // snaps from one right angle to the other.
-    const armLz = -0.9 - 0.9 * (odd > 0 ? 1 : 0.2) * k;
-    const armRz = 0.9 + 0.9 * (odd > 0 ? 0.2 : 1) * k;
+    const armLz = -0.5 - 0.45 * (odd > 0 ? 1 : 0.2) * k;
+    const armRz = 0.5 + 0.45 * (odd > 0 ? 0.2 : 1) * k;
     const headTurn = odd * (Math.PI / 2) * 0.42 * k;
 
     return {
@@ -211,8 +211,8 @@
       headX: 0.04 * k,
       armLz,
       armRz,
-      armLx: -0.2 - 0.5 * k,
-      armRx: -0.2 - 0.5 * (1 - k),
+      armLx: -0.35 - 0.55 * k,
+      armRx: -0.35 - 0.55 * (1 - k),
       foreLx: -1.5 * k,
       foreRx: -1.5 * (1 - k),
       thighL: -0.18 * k,
