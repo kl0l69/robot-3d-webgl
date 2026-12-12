@@ -32,6 +32,9 @@
     const tooltip = document.getElementById('tooltip');
     const helpPanel = document.getElementById('helpPanel');
     const padButtons = Array.from(document.querySelectorAll('.pad-btn'));
+    const actionButtons = Array.from(document.querySelectorAll('.action-btn'));
+    const danceList = document.getElementById('danceList');
+    const danceButtons = [];
 
     /* ---------------- keyboard ---------------- */
 
@@ -47,6 +50,14 @@
         e.preventDefault();
       }
       if (e.code === 'KeyR') actions.onReset();
+      if (e.code === 'KeyT') {
+        actions.onTalk();
+        e.preventDefault();
+      }
+      if (e.code === 'KeyG') {
+        actions.onDance();
+        e.preventDefault();
+      }
       if (e.code === 'KeyH') {
         helpPanel.style.display = helpPanel.style.display === 'none' ? '' : 'none';
       }
@@ -91,6 +102,42 @@
       btn.addEventListener('pointerleave', release);
     });
 
+    /* ---------------- talk and dance buttons ---------------- */
+
+    actionButtons.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (btn.dataset.action === 'talk') actions.onTalk();
+        else if (btn.dataset.action === 'dance') actions.onDance();
+
+        // Quick press feedback: these are single shots, not holds.
+        btn.classList.add('active');
+        setTimeout(() => btn.classList.remove('active'), 220);
+      });
+    });
+
+    /* ---------------- dance picker ---------------- */
+
+    if (danceList && RP.DANCES) {
+      RP.DANCES.forEach((dance, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dance-btn';
+        btn.textContent = dance.label;
+        btn.dataset.dance = String(index);
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          actions.onSelectDance(index);
+        });
+        danceList.appendChild(btn);
+        danceButtons.push(btn);
+      });
+    }
+
+    function setActiveDance(index) {
+      danceButtons.forEach((btn, i) => btn.classList.toggle('active', i === index));
+    }
+
     /* ---------------- stats ---------------- */
 
     let frames = 0;
@@ -124,6 +171,6 @@
       tooltip.classList.remove('visible');
     }
 
-    return { tickStats, showTooltip, hideTooltip };
+    return { tickStats, showTooltip, hideTooltip, setActiveDance };
   };
 })();

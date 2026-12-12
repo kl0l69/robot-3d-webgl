@@ -20,6 +20,11 @@
    That way rotating the group rotates the limb around the joint and
    the children follow automatically - no manual trigonometry needed
    for the chain, which is the main reason to model a robot this way.
+
+   Small detail meshes (vents, panel lines, fingers, rings, pistons)
+   are merged per material inside their own group at build time, so a
+   detailed robot still costs a small number of draw calls. The big
+   parts keep their own meshes, which is what the hover labels read.
    ================================================================== */
 
 (function () {
@@ -92,51 +97,76 @@
     return new THREE.CapsuleGeometry(radius, length, 6, radialSegments || 18);
   }
 
-  function disc(radius, height) {
-    return new THREE.CylinderGeometry(radius, radius, height, 24);
+  function disc(radius, height, segments) {
+    return new THREE.CylinderGeometry(radius, radius, height, segments || 24);
+  }
+
+  function ring(radius, tube, segments) {
+    return new THREE.TorusGeometry(radius, tube, 8, segments || 20);
   }
 
   /* ---------------------------------------------------------------
      Materials
-     All of them are MeshStandardMaterial so they react to the lights
-     and to the environment map made in world.js.
+     Seven surfaces, each with its own roughness and metalness, so the
+     white shell, the orange trim, the dark joints and the glass visor
+     do not read as the same plastic. They all pick up the environment
+     map built in world.js through scene.environment.
      --------------------------------------------------------------- */
 
   function makeMaterials() {
     return {
+      // Painted white shell: mostly diffuse, a soft sheen.
       shell: new THREE.MeshStandardMaterial({
-        color: 0xe7ecf3,
-        roughness: 0.38,
-        metalness: 0.16,
+        color: 0xeef2f7,
+        roughness: 0.36,
+        metalness: 0.08,
+        envMapIntensity: 0.9,
       }),
-      accent: new THREE.MeshStandardMaterial({
+      // Orange trim and shoulder pads.
+      trim: new THREE.MeshStandardMaterial({
         color: 0xf2731d,
-        roughness: 0.4,
-        metalness: 0.1,
+        roughness: 0.44,
+        metalness: 0.12,
+        envMapIntensity: 0.7,
       }),
+      // Dark machined joints, hinges and pistons.
       joint: new THREE.MeshStandardMaterial({
-        color: 0x2b3240,
-        roughness: 0.55,
-        metalness: 0.55,
+        color: 0x232a36,
+        roughness: 0.52,
+        metalness: 0.72,
+        envMapIntensity: 0.85,
       }),
-      metal: new THREE.MeshStandardMaterial({
-        color: 0x9aa6b8,
-        roughness: 0.22,
-        metalness: 0.95,
+      // Polished steel: antenna, rings, finger tips.
+      steel: new THREE.MeshStandardMaterial({
+        color: 0xc3ccd9,
+        roughness: 0.18,
+        metalness: 1.0,
+        envMapIntensity: 1.25,
       }),
+      // Visor glass: dark, smooth, a little emissive so it never goes
+      // completely black in shadow.
       visor: new THREE.MeshStandardMaterial({
-        color: 0x0a0e15,
-        roughness: 0.1,
-        metalness: 0.7,
+        color: 0x060a11,
+        roughness: 0.07,
+        metalness: 0.55,
         emissive: 0x0a2233,
-        emissiveIntensity: 0.6,
+        emissiveIntensity: 0.35,
+        envMapIntensity: 1.4,
       }),
+      // Emissive lenses, core and trim lights.
       glow: new THREE.MeshStandardMaterial({
         color: 0x0b1a22,
         roughness: 0.3,
         metalness: 0.1,
         emissive: 0x3fdcff,
         emissiveIntensity: 2.0,
+      }),
+      // Rubber: soles, cable sleeves, grip pads.
+      rubber: new THREE.MeshStandardMaterial({
+        color: 0x12161d,
+        roughness: 0.95,
+        metalness: 0.02,
+        envMapIntensity: 0.4,
       }),
     };
   }
@@ -147,7 +177,8 @@
 
   RP.createRobot = function () {
     const mats = makeMaterials();
-    const parts = []; // every mesh, with a human label for the hover tooltip
+    const parts = []; // meshes that carry a hover label
+    const detailBuckets = new Map(); // group -> material -> [meshes]
 
     const root = new THREE.Group();
     root.name = 'ARES-01';
@@ -158,13 +189,28 @@
     body.name = 'body';
     root.add(body);
 
-    function mesh(geo, mat, label, parent, pos, rot) {
+    function mesh(geo, mat, label, parent, pos, rot, detail) {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = true;
       m.receiveShadow = true;
-      m.userData.label = label;
       if (pos) m.position.set(pos[0], pos[1], pos[2]);
       if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+
+      if (detail) {
+        // Small trims are merged into one mesh per material later.
+        m.userData.label = label;
+        let byMat = detailBuckets.get(parent);
+        if (!byMat) {
+          byMat = new Map();
+          detailBuckets.set(parent, byMat);
+        }
+        const list = byMat.get(mat);
+        if (list) list.push(m);
+        else byMat.set(mat, [m]);
+        return m;
+      }
+
+      m.userData.label = label;
       parent.add(m);
       parts.push(m);
       return m;
@@ -181,30 +227,42 @@
     /* ---------------- hips and legs ---------------- */
 
     const hips = group(body, 'hips', [0, 1.02, 0]);
-    mesh(taper(roundedBox(0.46, 0.24, 0.32, 0.07), 0.82, 1.0), mats.shell, 'Pelvis', hips);
-    mesh(roundedBox(0.32, 0.08, 0.26, 0.03), mats.accent, 'Waist band', hips, [0, 0.1, 0.02]);
+    mesh(taper(roundedBox(0.46, 0.26, 0.33, 0.07), 0.84, 1.0), mats.shell, 'Pelvis', hips);
+    mesh(roundedBox(0.34, 0.07, 0.27, 0.03), mats.trim, 'Waist band', hips, [0, 0.11, 0.01]);
+    mesh(roundedBox(0.2, 0.09, 0.06, 0.02), mats.joint, 'Belt buckle', hips, [0, 0.06, 0.17], null, true);
+    // Side guards over the hip joints.
+    mesh(roundedBox(0.1, 0.18, 0.24, 0.035), mats.trim, 'Hip guard', hips, [-0.235, -0.06, 0], null, true);
+    mesh(roundedBox(0.1, 0.18, 0.24, 0.035), mats.trim, 'Hip guard', hips, [0.235, -0.06, 0], null, true);
 
     function buildLeg(side) {
       const sx = side === 'L' ? -1 : 1;
 
       const hip = group(hips, 'hip' + side, [0.15 * sx, -0.12, 0]);
       mesh(new THREE.SphereGeometry(0.095, 20, 16), mats.joint, 'Hip joint', hip);
+      mesh(ring(0.105, 0.014), mats.steel, 'Hip ring', hip, [0.055 * sx, 0, 0], [0, Math.PI / 2, 0], true);
 
       const thigh = group(hip, 'thigh' + side);
-      mesh(capsule(0.095, 0.215), mats.shell, 'Thigh', thigh, [0, -0.2, 0]);
+      mesh(capsule(0.098, 0.2), mats.shell, 'Thigh', thigh, [0, -0.2, 0]);
+      mesh(roundedBox(0.14, 0.2, 0.09, 0.03), mats.shell, 'Thigh plate', thigh, [0, -0.2, 0.055], null, true);
+      mesh(roundedBox(0.05, 0.16, 0.05, 0.015), mats.joint, 'Thigh piston', thigh, [0.07 * sx, -0.18, -0.06], null, true);
 
       const knee = group(thigh, 'knee' + side, [0, -0.4, 0]);
-      mesh(new THREE.SphereGeometry(0.088, 20, 16), mats.joint, 'Knee joint', knee);
-      mesh(roundedBox(0.14, 0.1, 0.13, 0.03), mats.accent, 'Knee cap', knee, [0, 0, 0.075]);
+      mesh(new THREE.SphereGeometry(0.09, 20, 16), mats.joint, 'Knee joint', knee);
+      mesh(roundedBox(0.15, 0.12, 0.14, 0.035), mats.trim, 'Knee cap', knee, [0, 0.005, 0.07]);
+      mesh(ring(0.07, 0.012), mats.steel, 'Knee ring', knee, [0.075 * sx, 0, 0], [0, Math.PI / 2, 0], true);
 
       const shin = group(knee, 'shin' + side);
-      mesh(capsule(0.08, 0.225), mats.shell, 'Shin', shin, [0, -0.18, 0]);
-      mesh(roundedBox(0.11, 0.2, 0.05, 0.02), mats.metal, 'Shin plate', shin, [0, -0.17, 0.07]);
+      mesh(capsule(0.082, 0.21), mats.shell, 'Shin', shin, [0, -0.18, 0]);
+      mesh(roundedBox(0.12, 0.22, 0.06, 0.022), mats.steel, 'Shin plate', shin, [0, -0.17, 0.075], null, true);
+      mesh(roundedBox(0.06, 0.18, 0.06, 0.02), mats.joint, 'Calf piston', shin, [0, -0.16, -0.075], null, true);
+      mesh(roundedBox(0.09, 0.03, 0.03, 0.01), mats.joint, 'Shin vent', shin, [0, -0.06, 0.09], null, true);
 
       const foot = group(shin, 'foot' + side, [0, -0.37, 0]);
-      mesh(new THREE.SphereGeometry(0.07, 16, 14), mats.joint, 'Ankle joint', foot);
-      mesh(roundedBox(0.2, 0.1, 0.34, 0.04), mats.joint, 'Foot', foot, [0, -0.06, 0.05]);
-      mesh(roundedBox(0.18, 0.035, 0.3, 0.015), mats.accent, 'Sole', foot, [0, -0.105, 0.05]);
+      mesh(new THREE.SphereGeometry(0.072, 16, 14), mats.joint, 'Ankle joint', foot);
+      mesh(roundedBox(0.19, 0.11, 0.3, 0.04), mats.shell, 'Foot', foot, [0, -0.055, 0.04]);
+      mesh(roundedBox(0.17, 0.06, 0.12, 0.025), mats.shell, 'Toe cap', foot, [0, -0.08, 0.19], null, true);
+      mesh(roundedBox(0.15, 0.07, 0.09, 0.025), mats.trim, 'Heel guard', foot, [0, -0.07, -0.1], null, true);
+      mesh(roundedBox(0.2, 0.03, 0.32, 0.012), mats.rubber, 'Sole', foot, [0, -0.115, 0.04], null, true);
 
       return { hip, thigh, knee, shin, foot };
     }
@@ -214,22 +272,37 @@
 
     /* ---------------- torso ---------------- */
 
-    // The torso pivots a little against the hips while walking.
     const torso = group(body, 'torso', [0, 1.24, 0]);
-    mesh(disc(0.13, 0.12), mats.joint, 'Waist joint', torso, [0, -0.06, 0]);
+    mesh(disc(0.135, 0.12), mats.joint, 'Waist joint', torso, [0, -0.06, 0]);
+    // Two abdominal segments, so the waist bends instead of being one slab.
+    mesh(roundedBox(0.36, 0.09, 0.28, 0.04), mats.joint, 'Abdomen', torso, [0, 0.0, 0], null, true);
+    mesh(roundedBox(0.42, 0.08, 0.3, 0.04), mats.joint, 'Abdomen', torso, [0, 0.08, 0], null, true);
 
-    mesh(taper(roundedBox(0.58, 0.6, 0.38, 0.1), 0.72, 1.0), mats.shell, 'Chest', torso, [0, 0.31, 0]);
-    mesh(roundedBox(0.38, 0.22, 0.05, 0.035), mats.accent, 'Chest plate', torso, [0, 0.38, 0.178]);
-    mesh(disc(0.065, 0.05), mats.glow, 'Power core', torso, [0, 0.31, 0.19], [Math.PI / 2, 0, 0]);
-    // Two vent slots under the plate, they break up the flat shell.
-    mesh(roundedBox(0.22, 0.025, 0.03, 0.01), mats.joint, 'Chest vent', torso, [0, 0.22, 0.19]);
-    mesh(roundedBox(0.22, 0.025, 0.03, 0.01), mats.joint, 'Chest vent', torso, [0, 0.18, 0.19]);
-    mesh(roundedBox(0.46, 0.12, 0.34, 0.05), mats.joint, 'Waist', torso, [0, 0.0, 0]);
+    mesh(taper(roundedBox(0.58, 0.52, 0.38, 0.1), 0.74, 1.0), mats.shell, 'Chest', torso, [0, 0.36, 0]);
+    // Upper chest plate and collar, layered over the shell.
+    mesh(taper(roundedBox(0.5, 0.16, 0.36, 0.06), 1.0, 0.9), mats.trim, 'Chest plate', torso, [0, 0.52, 0.01]);
+    mesh(roundedBox(0.36, 0.05, 0.3, 0.02), mats.joint, 'Collar bone', torso, [0, 0.6, 0.02], null, true);
 
-    // Backpack, with two vents so the back is not a flat slab.
-    mesh(roundedBox(0.34, 0.34, 0.15, 0.05), mats.joint, 'Backpack', torso, [0, 0.3, -0.25]);
-    mesh(roundedBox(0.26, 0.04, 0.02, 0.008), mats.metal, 'Back vent', torso, [0, 0.36, -0.35]);
-    mesh(roundedBox(0.26, 0.04, 0.02, 0.008), mats.metal, 'Back vent', torso, [0, 0.26, -0.35]);
+    // Panel lines: thin recessed strips across the chest.
+    mesh(roundedBox(0.3, 0.012, 0.02, 0.005), mats.joint, 'Panel line', torso, [0, 0.4, 0.196], null, true);
+    mesh(roundedBox(0.3, 0.012, 0.02, 0.005), mats.joint, 'Panel line', torso, [0, 0.33, 0.2], null, true);
+
+    // Power core: a steel ring around a glowing disc.
+    mesh(ring(0.072, 0.014), mats.steel, 'Core ring', torso, [0, 0.28, 0.2], [0, 0, 0], true);
+    mesh(disc(0.058, 0.04, 20), mats.glow, 'Power core', torso, [0, 0.28, 0.2], [Math.PI / 2, 0, 0]);
+
+    // Vent slats on both sides of the chest.
+    for (let i = 0; i < 3; i++) {
+      mesh(roundedBox(0.11, 0.018, 0.03, 0.008), mats.joint, 'Chest vent', torso, [-0.19, 0.18 + i * 0.045, 0.17], null, true);
+      mesh(roundedBox(0.11, 0.018, 0.03, 0.008), mats.joint, 'Chest vent', torso, [0.19, 0.18 + i * 0.045, 0.17], null, true);
+    }
+
+    // Backpack: main pack, two vents, two exhaust cylinders.
+    mesh(roundedBox(0.34, 0.34, 0.16, 0.05), mats.joint, 'Backpack', torso, [0, 0.34, -0.26]);
+    mesh(roundedBox(0.24, 0.03, 0.02, 0.008), mats.steel, 'Back vent', torso, [0, 0.42, -0.35], null, true);
+    mesh(roundedBox(0.24, 0.03, 0.02, 0.008), mats.steel, 'Back vent', torso, [0, 0.3, -0.35], null, true);
+    mesh(disc(0.045, 0.12, 16), mats.joint, 'Exhaust', torso, [-0.1, 0.52, -0.3], [Math.PI / 2, 0, 0], true);
+    mesh(disc(0.045, 0.12, 16), mats.joint, 'Exhaust', torso, [0.1, 0.52, -0.3], [Math.PI / 2, 0, 0], true);
 
     /* ---------------- arms ---------------- */
 
@@ -238,21 +311,36 @@
 
       const shoulder = group(torso, 'shoulder' + side, [0.345 * sx, 0.47, 0]);
       mesh(new THREE.SphereGeometry(0.1, 20, 16), mats.joint, 'Shoulder joint', shoulder);
-      mesh(roundedBox(0.2, 0.14, 0.22, 0.05), mats.accent, 'Shoulder pad', shoulder, [0.02 * sx, 0.04, 0]);
+      mesh(roundedBox(0.22, 0.16, 0.24, 0.055), mats.trim, 'Shoulder pad', shoulder, [0.03 * sx, 0.05, 0]);
+      mesh(roundedBox(0.2, 0.03, 0.2, 0.012), mats.shell, 'Shoulder trim', shoulder, [0.03 * sx, 0.13, 0], null, true);
+      // Piston from the chest into the shoulder.
+      mesh(disc(0.022, 0.16, 12), mats.steel, 'Shoulder piston', shoulder, [-0.06 * sx, 0.02, 0.1], [0.5, 0, 0.35 * sx], true);
 
       const arm = group(shoulder, 'arm' + side);
-      mesh(capsule(0.082, 0.19), mats.shell, 'Upper arm', arm, [0, -0.17, 0]);
+      mesh(capsule(0.082, 0.18), mats.shell, 'Upper arm', arm, [0, -0.17, 0]);
+      mesh(roundedBox(0.09, 0.14, 0.08, 0.025), mats.trim, 'Arm band', arm, [0.02 * sx, -0.12, 0], null, true);
 
       const elbow = group(arm, 'elbow' + side, [0, -0.34, 0]);
-      mesh(new THREE.SphereGeometry(0.078, 18, 14), mats.joint, 'Elbow joint', elbow);
+      mesh(new THREE.SphereGeometry(0.08, 18, 14), mats.joint, 'Elbow joint', elbow);
+      mesh(ring(0.062, 0.011), mats.steel, 'Elbow ring', elbow, [0.062 * sx, 0, 0], [0, Math.PI / 2, 0], true);
 
       const forearm = group(elbow, 'forearm' + side);
-      mesh(capsule(0.072, 0.19), mats.shell, 'Forearm', forearm, [0, -0.16, 0]);
-      mesh(roundedBox(0.1, 0.16, 0.05, 0.02), mats.metal, 'Forearm plate', forearm, [0, -0.15, 0.06]);
+      // Two segments with a joint between them: reads as mechanical.
+      mesh(capsule(0.072, 0.11), mats.shell, 'Forearm', forearm, [0, -0.1, 0]);
+      mesh(capsule(0.064, 0.09), mats.shell, 'Forearm lower', forearm, [0, -0.24, 0], null, true);
+      mesh(roundedBox(0.09, 0.1, 0.05, 0.018), mats.steel, 'Forearm plate', forearm, [0, -0.11, 0.06], null, true);
+      mesh(disc(0.016, 0.14, 10), mats.steel, 'Forearm piston', forearm, [0.05 * sx, -0.16, -0.04], [0.2, 0, 0.1 * sx], true);
 
       const hand = group(forearm, 'hand' + side, [0, -0.33, 0]);
-      mesh(roundedBox(0.12, 0.16, 0.1, 0.035), mats.joint, 'Hand', hand, [0, -0.07, 0]);
-      mesh(roundedBox(0.13, 0.05, 0.11, 0.02), mats.accent, 'Knuckle guard', hand, [0, -0.02, 0]);
+      mesh(roundedBox(0.11, 0.12, 0.09, 0.03), mats.joint, 'Hand', hand, [0, -0.05, 0]);
+      mesh(roundedBox(0.115, 0.045, 0.1, 0.018), mats.trim, 'Knuckle guard', hand, [0, -0.01, 0], null, true);
+      // Four fingers and a thumb, two segments each, all merged.
+      for (let f = 0; f < 4; f++) {
+        const fx = -0.033 + f * 0.022;
+        mesh(roundedBox(0.018, 0.05, 0.02, 0.008), mats.steel, 'Finger', hand, [fx, -0.13, 0.005], null, true);
+        mesh(roundedBox(0.016, 0.04, 0.018, 0.007), mats.joint, 'Finger tip', hand, [fx, -0.17, 0.012], [0.35, 0, 0], true);
+      }
+      mesh(roundedBox(0.02, 0.045, 0.02, 0.008), mats.steel, 'Thumb', hand, [0.055 * sx, -0.08, 0.03], [0, 0, -0.6 * sx], true);
 
       return { shoulder, arm, elbow, forearm, hand };
     }
@@ -262,28 +350,42 @@
 
     /* ---------------- head ---------------- */
 
-    // Collar: hides the gap where the head meets the chest.
     mesh(disc(0.12, 0.05), mats.joint, 'Collar', torso, [0, 0.6, 0]);
 
     const neck = group(torso, 'neck', [0, 0.66, 0]);
     mesh(disc(0.06, 0.1), mats.joint, 'Neck', neck, [0, 0.02, 0]);
+    // Cable sleeves around the neck.
+    mesh(ring(0.075, 0.012), mats.rubber, 'Neck cable', neck, [0, 0.0, 0], [Math.PI / 2, 0, 0], true);
+    mesh(ring(0.075, 0.012), mats.rubber, 'Neck cable', neck, [0, 0.04, 0], [Math.PI / 2, 0, 0], true);
 
     const head = group(neck, 'head', [0, 0.1, 0]);
-    mesh(roundedBox(0.42, 0.34, 0.38, 0.1), mats.shell, 'Head', head, [0, 0.1, 0]);
-    mesh(roundedBox(0.34, 0.14, 0.05, 0.045), mats.visor, 'Visor', head, [0, 0.13, 0.185]);
-    mesh(roundedBox(0.08, 0.035, 0.02, 0.012), mats.glow, 'Eye', head, [-0.085, 0.135, 0.212]);
-    mesh(roundedBox(0.08, 0.035, 0.02, 0.012), mats.glow, 'Eye', head, [0.085, 0.135, 0.212]);
-    mesh(roundedBox(0.16, 0.04, 0.04, 0.015), mats.joint, 'Mouth vent', head, [0, 0.02, 0.19]);
+    // Skull, brow and jaw are separate volumes so the face has depth.
+    mesh(roundedBox(0.4, 0.3, 0.36, 0.09), mats.shell, 'Head', head, [0, 0.1, 0]);
+    mesh(roundedBox(0.42, 0.07, 0.3, 0.03), mats.shell, 'Brow', head, [0, 0.24, 0.03], null, true);
+    mesh(roundedBox(0.34, 0.08, 0.3, 0.03), mats.joint, 'Jaw', head, [0, -0.02, 0.03]);
+    mesh(roundedBox(0.2, 0.02, 0.16, 0.008), mats.rubber, 'Chin vent', head, [0, -0.055, 0.15], null, true);
 
-    // Antenna: thin rod plus a glowing tip.
-    mesh(disc(0.012, 0.18), mats.metal, 'Antenna', head, [0.13, 0.34, 0], [0, 0, -0.18]);
-    mesh(new THREE.SphereGeometry(0.03, 14, 12), mats.glow, 'Antenna tip', head, [0.147, 0.43, 0]);
+    // Visor recess with two lens housings.
+    mesh(roundedBox(0.3, 0.12, 0.06, 0.04), mats.visor, 'Visor', head, [0, 0.13, 0.16]);
+    mesh(disc(0.052, 0.03, 20), mats.joint, 'Lens housing', head, [-0.085, 0.13, 0.19], [Math.PI / 2, 0, 0], true);
+    mesh(disc(0.052, 0.03, 20), mats.joint, 'Lens housing', head, [0.085, 0.13, 0.19], [Math.PI / 2, 0, 0], true);
+    mesh(disc(0.038, 0.02, 20), mats.glow, 'Eye', head, [-0.085, 0.13, 0.205], [Math.PI / 2, 0, 0]);
+    mesh(disc(0.038, 0.02, 20), mats.glow, 'Eye', head, [0.085, 0.13, 0.205], [Math.PI / 2, 0, 0]);
 
-    // Ear discs, rotated so they face sideways.
-    mesh(disc(0.065, 0.05), mats.accent, 'Ear unit', head, [-0.215, 0.1, 0], [0, 0, Math.PI / 2]);
-    mesh(disc(0.065, 0.05), mats.accent, 'Ear unit', head, [0.215, 0.1, 0], [0, 0, Math.PI / 2]);
+    // Cheek panels and ear units.
+    mesh(roundedBox(0.06, 0.1, 0.14, 0.02), mats.trim, 'Cheek panel', head, [-0.17, 0.06, 0.06], null, true);
+    mesh(roundedBox(0.06, 0.1, 0.14, 0.02), mats.trim, 'Cheek panel', head, [0.17, 0.06, 0.06], null, true);
+    mesh(disc(0.062, 0.05, 20), mats.trim, 'Ear unit', head, [-0.215, 0.1, 0], [0, 0, Math.PI / 2]);
+    mesh(disc(0.062, 0.05, 20), mats.trim, 'Ear unit', head, [0.215, 0.1, 0], [0, 0, Math.PI / 2]);
+    mesh(ring(0.045, 0.01), mats.steel, 'Ear ring', head, [-0.24, 0.1, 0], [0, Math.PI / 2, 0], true);
+    mesh(ring(0.045, 0.01), mats.steel, 'Ear ring', head, [0.24, 0.1, 0], [0, Math.PI / 2, 0], true);
 
-    /* ---------------- shadow blob ----------------
+    // Antenna: base, rod, glowing tip.
+    mesh(disc(0.02, 0.03, 12), mats.joint, 'Antenna base', head, [0.13, 0.27, -0.02], null, true);
+    mesh(disc(0.011, 0.17, 10), mats.steel, 'Antenna', head, [0.14, 0.36, -0.03], [0, 0, -0.16], true);
+    mesh(new THREE.SphereGeometry(0.026, 14, 12), mats.glow, 'Antenna tip', head, [0.152, 0.45, -0.035]);
+
+    /* ---------------- contact shadow ----------------
        A soft blob under the feet. The real shadow comes from the
        directional light, this just keeps the robot grounded when it
        jumps and the shadow map gets far away. */
@@ -312,6 +414,75 @@
     blob.name = 'contact shadow';
     root.add(blob);
 
+    /* ---------------- merge the small details ----------------
+       Every detail mesh in a group that shares a material becomes one
+       mesh, so all the vents, panel lines, rings, pistons and fingers
+       cost a handful of draw calls instead of a hundred. The big parts
+       stay separate, and those are the ones the hover labels read. */
+
+    const tmpMatrix = new THREE.Matrix4();
+    const tmpNormal = new THREE.Matrix3();
+    const tmpVec = new THREE.Vector3();
+
+    function mergeDetails(parent, byMat) {
+      byMat.forEach((list, material) => {
+        if (list.length === 1) {
+          const only = list[0];
+          only.castShadow = true;
+          only.receiveShadow = true;
+          parent.add(only);
+          parts.push(only);
+          return;
+        }
+
+        let total = 0;
+        const prepared = list.map((m) => {
+          m.updateMatrix();
+          const src = m.geometry;
+          const g = src.index ? src.toNonIndexed() : src;
+          total += g.attributes.position.count;
+          return { g, m, src };
+        });
+
+        const pos = new Float32Array(total * 3);
+        const nor = new Float32Array(total * 3);
+        let o = 0;
+
+        prepared.forEach(({ g, m, src }) => {
+          const p = g.attributes.position;
+          const n = g.attributes.normal;
+          tmpNormal.getNormalMatrix(m.matrix);
+          for (let i = 0; i < p.count; i++) {
+            tmpVec.fromBufferAttribute(p, i).applyMatrix4(m.matrix);
+            pos[o] = tmpVec.x;
+            pos[o + 1] = tmpVec.y;
+            pos[o + 2] = tmpVec.z;
+            tmpVec.fromBufferAttribute(n, i).applyNormalMatrix(tmpNormal).normalize();
+            nor[o] = tmpVec.x;
+            nor[o + 1] = tmpVec.y;
+            nor[o + 2] = tmpVec.z;
+            o += 3;
+          }
+          if (g !== src) g.dispose();
+          src.dispose();
+        });
+
+        const merged = new THREE.BufferGeometry();
+        merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        merged.computeBoundingSphere();
+
+        const out = new THREE.Mesh(merged, material);
+        out.castShadow = true;
+        out.receiveShadow = true;
+        out.userData.label = parent.name + ' detail';
+        parent.add(out);
+        parts.push(out);
+      });
+    }
+
+    detailBuckets.forEach((byMat, parent) => mergeDetails(parent, byMat));
+
     const joints = {
       hips,
       torso,
@@ -331,27 +502,11 @@
       materials: mats,
       parts,
       // pose memory, so every frame can ease towards its target
-      state: { wave: 0, lean: 0 },
+      state: { wave: 0, lean: 0, dance: 0 },
     };
   };
 
-  /* ---------------------------------------------------------------
-     Animation
-     p = {
-       dt,          seconds since last frame
-       time,        total elapsed time
-       phase,       walk cycle phase, grows with distance travelled
-       speedNorm,   0..1, how fast the robot is walking
-       turnNorm,    -1..1, turning input
-       strafeNorm,  -1..1, sideways input
-       airborne,    true while jumping
-       wave,        true while the wave key is held
-     }
-     --------------------------------------------------------------- */
-
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const smooth = (current, target, dt, speed) =>
-    current + (target - current) * (1 - Math.exp(-speed * dt));
 
   RP.pose = function (robot, p) {
     const j = robot.joints;
@@ -446,6 +601,19 @@
       j.armR.arm.rotation.x = -0.6;
       j.armL.arm.rotation.z = -0.45;
       j.armR.arm.rotation.z = 0.45;
+    }
+
+    /* ---- dance ----
+       A routine from dance.js, blended over whatever the walk cycle
+       produced. The weight eases in when a dance starts and out when
+       it is cancelled or finished, so there is no pop at either end. */
+    const danceTarget = p.dance && p.dance.active ? 1 : 0;
+    robot.state.dance = smooth(robot.state.dance || 0, danceTarget, dt, danceTarget ? 7 : 6);
+    const dw = robot.state.dance;
+    if (dw > 0.002 && p.dance && p.dance.routine) {
+      RP.applyDance(robot, p.dance.routine.pose(p.dance.t), dw);
+    } else {
+      robot.body.rotation.y = 0;
     }
 
     /* ---- glow pulse ---- */

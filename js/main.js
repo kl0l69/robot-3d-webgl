@@ -15,6 +15,8 @@
   const rig = RP.createCameraRig(world.camera, canvas);
   rig.userYaw = Math.PI * 0.78; // start looking at the robot from the front
 
+  const speech = RP.createSpeech(robot, world.camera);
+
   const input = {
     forward: false,
     back: false,
@@ -49,6 +51,7 @@
 
   function jump() {
     if (motion.airborne) return;
+    if (dance.active) stopDance();
     motion.airborne = true;
     motion.vy = JUMP_V;
   }
@@ -67,12 +70,90 @@
     rig.userYaw = Math.PI * 0.78;
   }
 
+  /* ---------------- speech and dance ---------------- */
+
+  const DANCES = RP.DANCES || [];
+  const STORE_KEY = 'ares01.dance';
+  const DANCE_PASSES = 2; // how many times a routine repeats before it stops
+
+  const dance = { active: false, t: 0, routine: DANCES[0] };
+
+  const TALK_ORDER = ['intro', 'walk', 'jump', 'dance'];
+  let talkIndex = 0;
+  let walkLineAt = -100;
+
+  function loadDanceIndex() {
+    try {
+      const saved = parseInt(window.localStorage.getItem(STORE_KEY), 10);
+      if (!isNaN(saved) && saved >= 0 && saved < DANCES.length) return saved;
+    } catch (err) {
+      // Private mode or storage disabled: just start from the first one.
+    }
+    return 0;
+  }
+
+  function saveDanceIndex(index) {
+    try {
+      window.localStorage.setItem(STORE_KEY, String(index));
+    } catch (err) {
+      // Nothing to do: the choice simply does not survive a reload.
+    }
+  }
+
+  let danceIndex = loadDanceIndex();
+
+  function talk() {
+    speech.say(TALK_ORDER[talkIndex % TALK_ORDER.length]);
+    talkIndex += 1;
+  }
+
+  function startDance() {
+    dance.routine = DANCES[danceIndex];
+    dance.t = 0;
+    dance.active = true;
+    speech.say('dance');
+  }
+
+  // G starts the current dance, and each further press moves to the
+  // next routine and starts it, so the four can be cycled quickly.
+  function danceKey() {
+    if (dance.active) nextDance();
+    else startDance();
+  }
+
+  function nextDance() {
+    danceIndex = (danceIndex + 1) % DANCES.length;
+    saveDanceIndex(danceIndex);
+    hud.setActiveDance(danceIndex);
+    startDance();
+  }
+
+  function selectDance(index) {
+    if (index < 0 || index >= DANCES.length) return;
+    danceIndex = index;
+    saveDanceIndex(danceIndex);
+    hud.setActiveDance(danceIndex);
+    startDance();
+  }
+
+  // The routine clock stops where it is, so the pose can blend back to
+  // the walk cycle from whatever frame the dance was interrupted on.
+  function stopDance() {
+    dance.active = false;
+  }
+
   /* ---------------- one frame ---------------- */
 
   let time = 0;
 
   function update(dt) {
     time += dt;
+
+    /* -- dance -- */
+    if (dance.active && dance.routine) {
+      dance.t += dt;
+      if (dance.t >= dance.routine.length * DANCE_PASSES) dance.active = false;
+    }
 
     /* -- turning -- */
     const turnInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
@@ -93,6 +174,11 @@
     const sideInput = (input.strafeR ? 1 : 0) - (input.strafeL ? 1 : 0);
     motion.side += (sideInput * SIDE - motion.side) * (1 - Math.exp(-7 * dt));
     if (Math.abs(motion.side) < 0.01) motion.side = 0;
+
+    // Walking, turning or strafing takes control back immediately.
+    const moving =
+      input.forward || input.back || input.left || input.right || input.strafeL || input.strafeR;
+    if (dance.active && moving) stopDance();
 
     /* -- integrate position -- */
     const sinY = Math.sin(motion.yaw);
@@ -140,7 +226,24 @@
       strafeNorm: motion.side / SIDE,
       airborne: motion.airborne,
       wave: input.wave,
+      dance: {
+        active: dance.active,
+        t: dance.routine ? dance.t % dance.routine.length : 0,
+        routine: dance.routine,
+      },
     });
+
+    // One walking line per session, and only after the intro is done.
+    if (
+      !dance.active &&
+      Math.abs(motion.speed) > 1.0 &&
+      time > 8 &&
+      time - walkLineAt > 30 &&
+      !speech.isTalking()
+    ) {
+      walkLineAt = time;
+      speech.say('walk');
+    }
 
     /* -- camera -- */
     // +PI puts the camera behind the robot instead of in front of it.
@@ -155,11 +258,21 @@
     });
 
     world.renderer.render(world.scene, world.camera);
+
+    // After the render, so the camera matrices are current.
+    speech.update(dt, time);
   }
 
   /* ---------------- hud + hover ---------------- */
 
-  const hud = RP.createHud(input, { onJump: jump, onReset: reset });
+  const hud = RP.createHud(input, {
+    onJump: jump,
+    onReset: reset,
+    onTalk: talk,
+    onDance: danceKey,
+    onSelectDance: selectDance,
+  });
+  hud.setActiveDance(danceIndex);
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -209,6 +322,14 @@
     rig,
     input,
     motion,
+    speech,
+    dance,
+    talk,
+    startDance,
+    stopDance,
+    nextDance,
+    selectDance,
+    danceList: DANCES,
     setDemo(on) {
       demoMode = !!on;
       if (demoMode) {

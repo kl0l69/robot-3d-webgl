@@ -11,6 +11,10 @@
   <!-- The WebGL canvas fills the window; every panel floats on top of it -->
   <canvas id="scene"></canvas>
 
+  <!-- Speech bubble. Its position is updated every frame from the
+       head joint, so it stays anchored over the robot. -->
+  <div id="bubble" role="status" aria-live="polite"><span id="bubbleText"></span></div>
+
   <div id="boot">
     <div class="boot-inner">
       <div class="boot-spinner"></div>
@@ -32,6 +36,8 @@
       <li><kbd>Shift</kbd> <span>run</span></li>
       <li><kbd>Space</kbd> <span>jump</span></li>
       <li><kbd>F</kbd> <span>wave</span></li>
+      <li><kbd>T</kbd> <span>talk</span></li>
+      <li><kbd>G</kbd> <span>dance / next dance</span></li>
       <li><kbd>R</kbd> <span>reset position</span></li>
       <li><kbd>H</kbd> <span>hide this panel</span></li>
       <li><kbd>drag</kbd> <span>orbit camera</span></li>
@@ -56,13 +62,28 @@
     <button class="pad-btn" data-key="back" aria-label="back">&#9660;</button>
   </nav>
 
+  <!-- Dance picker. The buttons are built from the routine list in
+       dance.js, so adding a routine needs no change here. -->
+  <section id="danceBar" aria-label="Dances">
+    <span class="dance-label">Dance</span>
+    <div id="danceList" class="dance-list"></div>
+  </section>
+
+  <!-- Talk and dance, within thumb reach on a phone -->
+  <nav id="actionPad" aria-label="Speech and dance">
+    <button class="action-btn" type="button" data-action="talk">Talk</button>
+    <button class="action-btn" type="button" data-action="dance">Dance</button>
+  </nav>
+
   <div id="tooltip" role="status"></div>
 
   <script src="lib/three.min.js"></script>
+  <script src="js/dance.js"></script>
   <script src="js/robot.js"></script>
   <script src="js/world.js"></script>
   <script src="js/camera-rig.js"></script>
   <script src="js/hud.js"></script>
+  <script src="js/speech.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
