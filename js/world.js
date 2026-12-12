@@ -54,7 +54,7 @@
       [0.42, '#0b1424'],
       [1, '#04070c'],
     ]);
-    scene.fog = new THREE.Fog(0x070c14, 8, 21);
+    scene.fog = new THREE.Fog(0x0b1220, 30, 110);
 
     // A tiny environment map built from a gradient. Metals need
     // something to reflect, otherwise they render nearly black.
@@ -118,43 +118,13 @@
     fill.position.set(-4, 2.2, 5);
     scene.add(fill);
 
-    /* ---------------- stage ---------------- */
+    /* ---------------- city ----------------
+       The stage the robot walks on: a street with buildings, parked
+       cars, lights and signs. city.js owns the geometry and the
+       colliders; the lights and the camera stay here. */
 
-    const stage = new THREE.Mesh(
-      new THREE.CircleGeometry(9, 96),
-      new THREE.MeshStandardMaterial({
-        color: 0x05080e,
-        roughness: 0.92,
-        metalness: 0.08,
-        envMapIntensity: 0.16,
-      })
-    );
-    stage.rotation.x = -Math.PI / 2;
-    stage.receiveShadow = true;
-    scene.add(stage);
-
-    // Grid drawn slightly above the floor to avoid z-fighting.
-    const grid = new THREE.GridHelper(18, 36, 0x2f4a72, 0x172231);
-    grid.position.y = 0.003;
-    grid.material.transparent = true;
-    grid.material.opacity = 0.5;
-    scene.add(grid);
-
-    // Two accent rings so the eye has something to read the scale from.
-    [2.6, 4.2].forEach((r, i) => {
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(r, r + 0.015, 128),
-        new THREE.MeshBasicMaterial({
-          color: i === 0 ? 0xff8a3d : 0x3fdcff,
-          transparent: true,
-          opacity: i === 0 ? 0.35 : 0.18,
-          side: THREE.DoubleSide,
-        })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.006;
-      scene.add(ring);
-    });
+    const city = RP.createCity();
+    scene.add(city.group);
 
     /* ---------------- resize ---------------- */
 
@@ -168,6 +138,6 @@
     }
     window.addEventListener('resize', resize);
 
-    return { renderer, scene, camera, lights: { hemi, key, rim, fill }, stage, resize };
+    return { renderer, scene, camera, lights: { hemi, key, rim, fill }, city, resize };
   };
 })();

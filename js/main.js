@@ -47,7 +47,8 @@
   const TURN = 2.3; // radians per second
   const GRAVITY = 15.0;
   const JUMP_V = 5.1;
-  const ARENA = 7.4;
+  const BODY_RADIUS = 0.42; // used against the city colliders
+  const city = world.city;
 
   function jump() {
     if (motion.airborne) return;
@@ -189,12 +190,13 @@
     robot.root.position.x += (sinY * motion.speed - cosY * motion.side) * dt;
     robot.root.position.z += (cosY * motion.speed + sinY * motion.side) * dt;
 
-    // Keep the robot on the stage.
-    const r = Math.hypot(robot.root.position.x, robot.root.position.z);
-    if (r > ARENA) {
-      robot.root.position.x *= ARENA / r;
-      robot.root.position.z *= ARENA / r;
-    }
+    // Keep the robot on the street and out of the buildings, the
+    // parked cars and the poles.
+    const solved = city.resolve(robot.root.position.x, robot.root.position.z, BODY_RADIUS);
+    const limitX = city.ROAD_HALF + 2.8;
+    const limitZ = city.STREET_END - 3;
+    robot.root.position.x = Math.max(-limitX, Math.min(limitX, solved.x));
+    robot.root.position.z = Math.max(-limitZ, Math.min(limitZ, solved.z));
 
     /* -- jump -- */
     if (motion.airborne) {
@@ -206,8 +208,15 @@
         motion.airborne = false;
       }
     }
-    robot.root.position.y = motion.y;
+    // The pavement is a kerb height above the road.
+    robot.root.position.y =
+      motion.y + city.groundHeight(robot.root.position.x, robot.root.position.z);
     robot.root.rotation.y = motion.yaw;
+
+    // Move the sun with the robot so the shadow map stays on him.
+    world.lights.key.position.set(robot.root.position.x + 5, 8, robot.root.position.z + 4.5);
+    world.lights.key.target.position.set(robot.root.position.x, 0, robot.root.position.z);
+    world.lights.key.target.updateMatrixWorld();
 
     /* -- walk cycle -- */
     const groundSpeed = Math.abs(motion.speed) + Math.abs(motion.side) * 0.7;
