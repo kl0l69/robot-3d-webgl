@@ -79,7 +79,7 @@
 
   const dance = { active: false, t: 0, routine: DANCES[0] };
 
-  const TALK_ORDER = ['intro', 'walk', 'jump', 'dance'];
+  const TALK_ORDER = ['intro', 'walk', 'jump'];
   let talkIndex = 0;
   let walkLineAt = -100;
 
@@ -112,7 +112,6 @@
     dance.routine = DANCES[danceIndex];
     dance.t = 0;
     dance.active = true;
-    speech.say('dance');
   }
 
   // G starts the current dance, and each further press moves to the

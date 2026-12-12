@@ -29,10 +29,6 @@
       ar: 'نطة بسيطة بالجاذبية، وأول ما أوصل الأرض برجع أقف تاني.',
       en: 'A simple jump under gravity, and I am back on the ground before you know it.',
     },
-    dance: {
-      ar: 'كل رقصة ليها طابعها. اختار واحدة من القايمة تحت، أو اضغط G عشان تنقّل بينهم.',
-      en: 'Every dance has its own style. Pick one from the list below, or press G to step through them.',
-    },
   };
 
   const TYPE_MS = 26; // one character every 26 ms
