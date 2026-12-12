@@ -470,14 +470,21 @@ kbd {
     left: 12px;
     bottom: 12px;
     transform: none;
-    padding: 7px 8px;
-    gap: 6px;
+    padding: 7px;
+    gap: 0;
   }
   .dance-label {
     display: none;
   }
+  /* Two columns on a phone, so the picker stays clear of the
+     movement pad on the right. */
+  .dance-list {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 6px;
+  }
   .dance-btn {
-    padding: 7px 9px;
+    padding: 8px 10px;
     font-size: 11px;
   }
   #bubble {
