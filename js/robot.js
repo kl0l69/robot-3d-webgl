@@ -507,6 +507,8 @@
   };
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const smooth = (current, target, dt, speed) =>
+    current + (target - current) * (1 - Math.exp(-speed * dt));
 
   RP.pose = function (robot, p) {
     const j = robot.joints;
