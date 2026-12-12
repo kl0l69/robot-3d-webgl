@@ -34,8 +34,8 @@
     group.name = 'city';
     const colliders = [];
 
-    const asphalt = mat(0x23262c, 0.92, 0.06, { envMapIntensity: 0.25 });
-    const pavementMat = mat(0x6c7076, 0.85, 0.08, { envMapIntensity: 0.3 });
+    const asphalt = mat(0x1b1e24, 0.92, 0.06, { envMapIntensity: 0.25 });
+    const pavementMat = mat(0x5f646b, 0.85, 0.08, { envMapIntensity: 0.3 });
     const kerbMat = mat(0x9aa0a6, 0.7, 0.1);
     const paint = mat(0xe8e6dd, 0.6, 0.05);
     const metalMat = mat(0x4a515c, 0.45, 0.75);

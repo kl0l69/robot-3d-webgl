@@ -50,11 +50,12 @@
 
     const scene = new THREE.Scene();
     scene.background = gradientTexture([
-      [0, '#12203a'],
-      [0.42, '#0b1424'],
-      [1, '#04070c'],
+      [0, '#1d3350'],
+      [0.45, '#3c4a60'],
+      [0.72, '#6d6a6b'],
+      [1, '#2b2f38'],
     ]);
-    scene.fog = new THREE.Fog(0x0b1220, 30, 110);
+    scene.fog = new THREE.Fog(0x3a4457, 45, 135);
 
     // A tiny environment map built from a gradient. Metals need
     // something to reflect, otherwise they render nearly black.
